@@ -12,7 +12,7 @@ def load_pages(folder="data"):
                 pages.append({"source": pdf_path.name, "page": page_num, "text": text})
     return pages
 
-def chunk_pages(pages, chunk_words=300, overlap=50, min_words=15):
+def chunk_pages(pages, chunk_words=150, overlap=30, min_words=15):
     chunks = []
     step = chunk_words - overlap
 
