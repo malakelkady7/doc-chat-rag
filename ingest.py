@@ -1,16 +1,40 @@
 import pymupdf
+from collections import Counter
 from pathlib import Path
+
+
+def detect_offset(doc):
+    """PDF index minus the slide number printed in the footer (most common difference)."""
+    votes = Counter()
+    for page_num, page in enumerate(doc, start=1):
+        limit = page.rect.height * 0.85          # bottom 15% of the page
+        words = [w for w in page.get_text("words") if w[1] > limit and w[4].isdigit()]
+        if words:
+            last = sorted(words, key=lambda w: (w[1], w[0]))[-1]
+            votes[page_num - int(last[4])] += 1
+    if not votes:
+        return 0
+    offset, count = votes.most_common(1)[0]
+    return offset if count >= 3 else 0           # too little evidence -> use the raw PDF page
+
 
 def load_pages(folder="data"):
     pages = []
     for pdf_path in Path(folder).glob("*.pdf"):
         doc = pymupdf.open(pdf_path)
+        offset = detect_offset(doc)
+        print(f"{pdf_path.name}: page offset {offset}")
         for page_num, page in enumerate(doc, start=1):
             text = page.get_text()
             text = " ".join(text.split())
             if text.strip():
-                pages.append({"source": pdf_path.name, "page": page_num, "text": text})
+                pages.append({
+                    "source": pdf_path.name,
+                    "page": page_num - offset,
+                    "text": text,
+                })
     return pages
+
 
 def chunk_pages(pages, chunk_words=150, overlap=30, min_words=15):
     chunks = []
@@ -53,6 +77,7 @@ def chunk_pages(pages, chunk_words=150, overlap=30, min_words=15):
             if end >= len(words):
                 break
     return chunks
+
 
 #main block to test the functions
 if __name__ == "__main__":
